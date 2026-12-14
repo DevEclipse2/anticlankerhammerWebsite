@@ -400,6 +400,83 @@
                 <h1>Triple T: the (hopefully) native ternary asic</h1>
                 Triple T (t3 for short) is an experimental native ternary asic that uses balanced ternary logic (-1,0,+1) to perform arithmetic operations in place of standard binary math (0,1). The extra logic state allows for implicit signing and eliminates the need for dedicated subtraction circuitry inside the alu.
                 T3 features an addition unit and multiplication unit, along with multiple tritwise(ternary bitwise) operands. Originally, t3 was intended to feature 3 threads, which was totally cooler than intel’s useless dual thread setup, but due to space constraints, this was soon dropped. Due to the nature of ternary, many unique operations are made accessible to the user, such as the ability to handle simultaneous adding of 4 inputs without generating additional digit of carry, and numerous use cases for ternary include the definition of ‘0’ as an uncertain state, a possible state, or an uninitialized state.
+
+
+
+                <h2>Packing peanuts</h2>
+                instructions come in many shapes and sizes, where instruction length varies. previous attempts have been made to maximise utilization of commands with fewer parameters, such as the 0-2 parameter commands taking in param 0 as an identifier nibble to further diversify into 15 (14 used) sub commands
+                this design, although highly efficient, leaves something to be desired in terms of packing efficiency.
+
+                in all storage mediums, the instructions are organised into sets of 2 bytes (1 word) each. for instructions with parameters of 2-3, this is a perfect strategy. for others, not so much
+                i introduced a measure for the packing density, with each instruction taking up the nibs they need and leaving no empty space as 100% efficient.
+                
+                *table of contents*
+                cmd : command
+                dec : declaration of non 3 param instruction 
+                scmd: sub command of non 3 param instruction
+                prm0: param 0 of the instruction
+                prm1: param 1 of the instruction
+                prm2: param 2 of the instruction
+                xxxx: padding bits (of no use)
+
+                for commands with 3 parameters, 4 nibs goes something like this
+                 A  |  B  |  C  |  D  
+                cmd | prm0| prm1| prm2
+
+
+                inside a word, thats all nibs filled! 100% no notes
+                same goes for 2 parameters, 4 nibs are used :
+                dec | scmd| prm1| prm2
+
+                but for 1 parameter, 4 bits are unused!
+
+                 A  |  B  |  C  |  D  
+                dec | scmd| prm1| xxxx
+
+                this drops us down to only 75% efficiency!
+                it gets even worse for 0 parameters, with only 50% efficiency
+
+                 A  |  B  |  C  |  D  
+                dec | scmd| xxxx| xxxx
+
+                now thats a problem.
+
+                <h2>fix 1 : the easiest one</h2>
+                the fastest fix for a quick jump in packing density is to take the scalpel to 0 parameter instructions
+                it is a byte long after all, and theres another spot for a whole new 1 byte op
+                quick and simple
+                suddently, this 
+                 A  |  B  |  C  |  D  
+                dec | scmd| xxxx| xxxx
+                turns into this
+                dec0 | scmd0 | dec1| scmd1
+                easy 100% improvement with little to no extra cost
+                
+                of course, efficiency can never be actually 'solved', it just gets put off until you find the edge case that the backend says will never happen
+                until all of a sudden some user names themselves the exact salt you used to encrypt your passwords.
+
+                <h2>110% effort</h2>
+
+                what if you don't want to just have a simple 0 parameter instruction? what if you want a one parameter to go along with the whopper and fries?
+                dec | scmd| dec1 | scmd1 | prm1
+                that looks like we went over budget a little.
+                of course, we can literally just take the next word and offset it and- oh we just made a big and angry mux tree that takes longer for light to traverse than to cross the milky way
+                sounds like we need a better approach
+                if you would recall (or alternatively read the isa page), 1 param operators lack a 0000 subcommand. 1 param operators also use the same dec of 0001 for all of them
+                suddenly it makes a whole lot more sense
+                 A  |  B  |  C  |  D  
+                dec | scmd| scmd| prm1
+                dec | scmd| 0000| scmd
+                
+                this. hey hey my bytes are up here. this is the highest density i can think of without making another tumor on the chip.
+                in the lower byte (C,D), the C identifies between a 1 param op and a 0 param one
+                if that nib is 0000, it is taken as a dec and the D nib scmd to send to the alu as a 0 param operator
+                otherwise, scmd and prm1 is extracted and a 0001 dec is tacked to the front, a 1 param op ready for frontline service.
+                looking at our packing density, this is 
+                125% efficient. wowsers.
+
+                this may seem obvious in retrorespect, but keep in mind i designed the isa long before i thought of having anything else
+                i was accidentally playing chess when i thought i was playing checkers
                 </text-main>
             </div>
         </section>
