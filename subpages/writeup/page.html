@@ -404,78 +404,80 @@
 
 
                 <h2>Packing peanuts</h2>
-                instructions come in many shapes and sizes, where instruction length varies. previous attempts have been made to maximise utilization of commands with fewer parameters, such as the 0-2 parameter commands taking in param 0 as an identifier nibble to further diversify into 15 (14 used) sub commands
-                this design, although highly efficient, leaves something to be desired in terms of packing efficiency.
+                instructions come in many shapes and sizes, where instruction length varies. previous attempts have been made to maximise utilization of commands with fewer parameters, such as the 0-2 parameter commands taking in param 0 as an identifier nibble to further diversify into 15 (14 used) sub commands <br>
+                this design, although highly efficient, leaves something to be desired in terms of packing efficiency. <br>
 
-                in all storage mediums, the instructions are organised into sets of 2 bytes (1 word) each. for instructions with parameters of 2-3, this is a perfect strategy. for others, not so much
-                i introduced a measure for the packing density, with each instruction taking up the nibs they need and leaving no empty space as 100% efficient.
+                in all storage mediums, the instructions are organised into sets of 2 bytes (1 word) each. for instructions with parameters of 2-3, this is a perfect strategy. for others, not so much <br>
+                i introduced a measure for the packing density, with each instruction taking up the nibs they need and leaving no empty space as 100% efficient. <br>
                 
-                *table of contents*
-                cmd : command
-                dec : declaration of non 3 param instruction 
-                scmd: sub command of non 3 param instruction
-                prm0: param 0 of the instruction
-                prm1: param 1 of the instruction
-                prm2: param 2 of the instruction
-                xxxx: padding bits (of no use)
+                *table of contents* <br>
+                cmd : command<br>
+                dec : declaration of non 3 param instruction<br> 
+                scmd: sub command of non 3 param instruction<br>
+                prm0: param 0 of the instruction<br>
+                prm1: param 1 of the instruction<br>
+                prm2: param 2 of the instruction<br>
+                xxxx: padding bits (of no use)<br>
+                <br>
+                for commands with 3 parameters, 4 nibs goes something like this:<br>
+                 A  |  B  |  C  |  D  <br>
+                cmd | prm0| prm1| prm2<br>
+                <br>
+                <br>
+                inside a word, thats all nibs filled! 100% no notes<br>
+                same goes for 2 parameters, 4 nibs are used :<br>
+                dec | scmd| prm1| prm2<br>
+                <br>
+                but for 1 parameter, 4 bits are unused!<br>
+                <br>
+                 A  |  B  |  C  |  D  <br>
+                dec | scmd| prm1| xxxx<br>
 
-                for commands with 3 parameters, 4 nibs goes something like this
-                 A  |  B  |  C  |  D  
-                cmd | prm0| prm1| prm2
-
-
-                inside a word, thats all nibs filled! 100% no notes
-                same goes for 2 parameters, 4 nibs are used :
-                dec | scmd| prm1| prm2
-
-                but for 1 parameter, 4 bits are unused!
-
-                 A  |  B  |  C  |  D  
-                dec | scmd| prm1| xxxx
-
-                this drops us down to only 75% efficiency!
-                it gets even worse for 0 parameters, with only 50% efficiency
-
-                 A  |  B  |  C  |  D  
-                dec | scmd| xxxx| xxxx
-
-                now thats a problem.
-
+                this drops us down to only 75% efficiency!<br>
+                it gets even worse for 0 parameters, with only 50% efficiency<br>
+                <br>
+                 A  |  B  |  C  |  D  <br>
+                dec | scmd| xxxx| xxxx<br>
+                <br>
+                now thats a problem.<br>
+                <br>
                 <h2>fix 1 : the easiest one</h2>
-                the fastest fix for a quick jump in packing density is to take the scalpel to 0 parameter instructions
-                it is a byte long after all, and theres another spot for a whole new 1 byte op
-                quick and simple
-                suddently, this 
-                 A  |  B  |  C  |  D  
-                dec | scmd| xxxx| xxxx
-                turns into this
-                dec0 | scmd0 | dec1| scmd1
-                easy 100% improvement with little to no extra cost
+                the fastest fix for a quick jump in packing density is to take the scalpel to 0 parameter instructions<br>
+                it is a byte long after all, and theres another spot for a whole new 1 byte op<br>
+                quick and simple<br>
+                suddently, this <br>
+                 A  |  B  |  C  |  D  <br>
+                dec | scmd| xxxx| xxxx<br>
+                turns into this<br>
+                dec0 | scmd0 | dec1| scmd1<br>
+                easy 100% improvement with little to no extra cost<br>
                 
-                of course, efficiency can never be actually 'solved', it just gets put off until you find the edge case that the backend says will never happen
-                until all of a sudden some user names themselves the exact salt you used to encrypt your passwords.
-
+                of course, efficiency can never be actually 'solved', it just gets put off until you find the edge case that the backend says will never happen<br>
+                until all of a sudden some user names themselves the exact salt you used to encrypt your passwords.<br>
+                <br>
                 <h2>110% effort</h2>
 
-                what if you don't want to just have a simple 0 parameter instruction? what if you want a one parameter to go along with the whopper and fries?
-                dec | scmd| dec1 | scmd1 | prm1
-                that looks like we went over budget a little.
-                of course, we can literally just take the next word and offset it and- oh we just made a big and angry mux tree that takes longer for light to traverse than to cross the milky way
-                sounds like we need a better approach
-                if you would recall (or alternatively read the isa page), 1 param operators lack a 0000 subcommand. 1 param operators also use the same dec of 0001 for all of them
-                suddenly it makes a whole lot more sense
-                 A  |  B  |  C  |  D  
-                dec | scmd| scmd| prm1
-                dec | scmd| 0000| scmd
-                
-                this. hey hey my bytes are up here. this is the highest density i can think of without making another tumor on the chip.
-                in the lower byte (C,D), the C identifies between a 1 param op and a 0 param one
-                if that nib is 0000, it is taken as a dec and the D nib scmd to send to the alu as a 0 param operator
-                otherwise, scmd and prm1 is extracted and a 0001 dec is tacked to the front, a 1 param op ready for frontline service.
-                looking at our packing density, this is 
-                125% efficient. wowsers.
-
-                this may seem obvious in retrorespect, but keep in mind i designed the isa long before i thought of having anything else
+                <br>
+                what if you don't want to just have a simple 0 parameter instruction? what if you want a one parameter to go along with the whopper and fries?<br>
+                dec | scmd| dec1 | scmd1 | prm1<br>
+                that looks like we went over budget a little.<br>
+                of course, we can literally just take the next word and offset it and- oh we just made a big and angry mux tree that takes longer for light to traverse than to cross the milky way<br>
+                sounds like we need a better approach<br>
+                if you would recall (or alternatively read the isa page), 1 param operators lack a 0000 subcommand. 1 param operators also use the same dec of 0001 for all of them<br>
+                suddenly it makes a whole lot more sense<br>
+                 A  |  B  |  C  |  D  <br>
+                dec | scmd| scmd| prm1<br>
+                dec | scmd| 0000| scmd<br>
+                <br>
+                this. hey hey my bytes are up here. this is the highest density i can think of without making another tumor on the chip.<br>
+                in the lower byte (C,D), the C identifies between a 1 param op and a 0 param one<br>
+                if that nib is 0000, it is taken as a dec and the D nib scmd to send to the alu as a 0 param operator<br>
+                otherwise, scmd and prm1 is extracted and a 0001 dec is tacked to the front, a 1 param op ready for frontline service.<br>
+                looking at our packing density, this is <br>
+                <br>
+                125% efficient. wowsers.<br>
+                <br>
+                this may seem obvious in retrorespect, but keep in mind i designed the isa long before i thought of having anything else <br>
                 i was accidentally playing chess when i thought i was playing checkers
                 </text-main>
             </div>
