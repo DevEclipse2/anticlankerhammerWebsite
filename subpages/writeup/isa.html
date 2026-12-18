@@ -393,12 +393,13 @@
                 <h1>Triple T Micro-Instruction Set Architecture (ISA)</h1>
                 <p class="intro-note">
                     Instructions are decoded from a 4-bit opcode (<code>cmd</code>) and three 4-bit parameter nibbles (<code>P0</code>, <code>P1</code>, <code>P2</code>).
-                    Instructions not intercepted by <code>chipset_bridge</code> dispatch to the <code>brains</code> execution core on <code>core_ce</code>.
+                    Instructions not intercepted by <code>chipset_bridge</code> dispatch to the <code>brains</code> execution core on <code>core_ce</code> (12.5 MHz).
+                    In <code>harness_mode</code> (<code>ui_in[0]=1</code>), instructions stream from the <code>spudx</code> co-processor harness and only <code>0000:1111</code> (<code>ALT_BNK</code>) is intercepted by the bridge; all other opcodes pass directly to <code>brains</code>.
                     Canonical ternary zero is encoded as <code>2'b10</code> (<code>0xAA</code> per 4 trits, <code>0xAAAAAA</code> per 12 trits); mask reset values are <code>0x55</code> (4t), <code>0x555555</code> (12t), and <code>2'b01</code> (1t).
                 </p>
 
                 <!-- 0-PARAMETER INSTRUCTIONS -->
-                <h2>0-Parameter Instructions (cmd = 0000)</h2>
+                <h2>0-Parameter Instructions (Bank 0, cmd = 0000)</h2>
                 <div class="table-wrap">
                     <table class="isa-table">
                         <thead>
@@ -421,17 +422,18 @@
                             <tr><td class="mono">0111</td><td class="mnemonic">SP_X</td><td>Clear scratchpads <code>sp0</code> and <code>sp1</code> (12t) to canonical 0 (<code>0xAAAAAA</code>).</td><td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td></tr>
                             <tr><td class="mono">1000</td><td class="mnemonic">GP_X</td><td>Clear general-purpose registers <code>gp_reg_6</code>–<code>gp_reg_8</code> to canonical 0 (<code>0xAAAAAA</code>).</td><td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td></tr>
                             <tr><td class="mono">1001</td><td class="mnemonic">WAIT_OPI</td><td><em>Bridge:</em> Stall until OSPI controller is not busy (<code>!opi_status[0]</code>).</td><td class="cycles">1+ (stall)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td></tr>
+                            <tr><td class="mono">1010</td><td class="mnemonic">ALT_STK</td><td><em>Bridge:</em> Enter sticky Alt-Bank mode (<code>alt_bank &lt;= 1</code>, <code>alt_sticky &lt;= 1</code>) until cleared by Alt <code>0000:1111</code>.</td><td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td></tr>
                             <tr><td class="mono">1011</td><td class="mnemonic">PC_INC</td><td>Increment 12-trit Program Counter (<code>pc_inc_comb</code> on <code>core_ce</code>).</td><td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td></tr>
                             <tr><td class="mono">1100</td><td class="mnemonic">MAC_P</td><td>Destinationless MAC pump: <code>mac_a &lt;= mac_c</code>, <code>mac_b &lt;= mac_d</code>.</td><td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td></tr>
                             <tr><td class="mono">1101</td><td class="mnemonic">MAC_A</td><td>Add <code>mac_b + mac_c + mac_carry</code> via ALU (<code>alu_cmd=1</code>); store to <code>mac_b</code>/<code>mac_carry</code>, clear <code>mac_c</code> to <code>0xAA</code>.</td><td class="cycles">2</td><td class="badge-yes">Yes</td><td class="badge-no">No</td></tr>
                             <tr><td class="mono">1110</td><td class="mnemonic">OPI_REF</td><td><em>Bridge:</em> Run OSPI refresh quiet window (<code>ref_cnt = 8</code> cycles once <code>!opi_status[0]</code>).</td><td class="cycles">9+</td><td class="badge-no">No</td><td class="badge-yes">Yes</td></tr>
-                            <tr><td class="mono">1111</td><td class="mnemonic">ALT_BNK</td><td><em>Bridge:</em> Set <code>alt_bank &lt;= 1</code> for the next instruction (selects Alt-Bank bridge ops for <code>cmd=1100..1111</code>).</td><td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td></tr>
+                            <tr><td class="mono">1111</td><td class="mnemonic">ALT_BNK</td><td><em>Bridge:</em> One-shot Alt-Bank prefix (<code>alt_bank &lt;= 1</code>, <code>alt_sticky &lt;= 0</code>) for the next instruction only.</td><td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <!-- 1-PARAMETER INSTRUCTIONS -->
-                <h2>1-Parameter Instructions (cmd = 0001)</h2>
+                <h2>1-Parameter Instructions (Bank 0, cmd = 0001)</h2>
                 <div class="table-wrap">
                     <table class="isa-table">
                         <thead>
@@ -471,17 +473,17 @@
                                 <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
                             </tr>
                             <tr>
-                                <td class="mono">0100</td><td class="mnemonic">REV12</td>
-                                <td colspan="4" class="bit-cell">12t Reg Addr</td>
-                                <td>In <code>mode_switch</code>: reverse trit order of 12t register <code>P1</code> (also updates PC if <code>P1==5</code>).</td>
-                                <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
-                            </tr>
-                            <tr>
                                 <td class="mono">0100</td><td class="mnemonic">SRC_SEL</td>
                                 <td class="bit-cell bit-unused">-</td>
                                 <td colspan="3" class="bit-cell">Intake Src</td>
-                                <td><em>Bridge:</em> Switch instruction intake source to <code>P1[2:0]</code> (0=SPI1, 1=QSPI0, 2=QSPI1, 3=OSPI, 4=Flash, 5=Staging).</td>
+                                <td><em>Bridge (Bank 0):</em> Switch instruction intake source to <code>P1[2:0]</code> (0=SPI1, 1=QSPI0, 2=QSPI1, 3=OSPI, 4=Flash, 5=Staging, 6=SRAM).</td>
                                 <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0100</td><td class="mnemonic">REV12</td>
+                                <td colspan="4" class="bit-cell">12t Reg Addr</td>
+                                <td><em>Alt / mode_switch:</em> Reverse trit order of 12t register <code>P1</code> (also updates PC if <code>P1==5</code>).</td>
+                                <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
                             </tr>
                             <tr>
                                 <td class="mono">0101</td><td class="mnemonic">MSK12_S</td>
@@ -512,7 +514,7 @@
                             <tr>
                                 <td class="mono">1001</td><td class="mnemonic">LD_IMM12</td>
                                 <td colspan="4" class="bit-cell">12t Dest Addr</td>
-                                <td><em>Bridge:</em> Fetch 24-bit (3-byte) immediate from current intake source (or Pure IF) into 12t register <code>P1</code>.</td>
+                                <td><em>Bridge:</em> Fetch 24-bit (3-byte) immediate from current intake source into 12t register <code>P1</code>.</td>
                                 <td class="cycles">3+ (bus)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
                             </tr>
                             <tr>
@@ -556,7 +558,7 @@
                 </div>
 
                 <!-- 2-PARAMETER INSTRUCTIONS -->
-                <h2>2-Parameter Instructions (cmd = 0010)</h2>
+                <h2>2-Parameter Instructions (Bank 0, cmd = 0010)</h2>
                 <div class="table-wrap">
                     <table class="isa-table">
                         <thead>
@@ -645,22 +647,21 @@
                             <tr>
                                 <td class="mono">1000</td><td class="mnemonic">IO_LATCH</td>
                                 <td colspan="4" class="bit-cell">IO Sub-Op</td>
-                                <td colspan="4" class="bit-cell">Arg / Stg / 1t</td>
-                                <td><em>Bridge:</em> Latch QSPI0/QSPI1/SPI1 TX data (from 12t reg, 4t reg, immediate nibble, or staging_buf) or fetch 16-bit QSPI immediate.</td>
+                                <td colspan="4" class="bit-cell">Arg / Stg / Reg</td>
+                                <td><em>Bridge (Bank 0):</em> Latch QSPI0/QSPI1/SPI1 TX data (from 12t reg, 4t reg, immediate nibble, or staging_buf) or fetch 16-bit QSPI immediate.</td>
                                 <td class="cycles">1+ (bus)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
                             </tr>
                             <tr>
                                 <td class="mono">1000</td><td class="mnemonic">MNT_NORM</td>
-                                <td colspan="3" class="bit-cell">12t Src Addr</td>
-                                <td class="bit-cell bit-flag">Mode</td>
+                                <td colspan="4" class="bit-cell">12t / 4t[3:1] Src</td>
                                 <td colspan="3" class="bit-cell">Dest Addr</td>
                                 <td class="bit-cell bit-flag">4tM</td>
-                                <td>In <code>mode_switch</code>: if <code>P2[0]=1</code>, encode 4t shift/sign to 1t flag <code>P2[3:1]</code>; if <code>P2[0]=0</code>, find leading non-zero trit in 12t <code>P1</code> and write 4t result to <code>P2[3:1]</code>.</td>
-                                <td class="cycles">2</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                                <td><em>Alt / mode_switch:</em> If <code>P2[0]=1</code>, encode 4t shift/sign to 1t flag <code>P2[3:1]</code>; if <code>P2[0]=0</code>, find leading non-zero trit in 12t <code>P1</code> and write 4t result to <code>P2[3:1]</code>.</td>
+                                <td class="cycles">1–2</td><td class="badge-no">No</td><td class="badge-no">No</td>
                             </tr>
                             <tr>
                                 <td class="mono">1001</td><td class="mnemonic">OPI_STG6</td>
-                                <td colspan="3" class="bit-cell">4t / Sel</td>
+                                <td colspan="3" class="bit-cell">4t Offset Reg</td>
                                 <td class="bit-cell bit-flag">RW</td>
                                 <td colspan="4" class="bit-cell">Staging Addr</td>
                                 <td><em>Bridge:</em> 6-byte OctalRAM transfer (<code>psram_addr_24b</code>) to/from <code>staging_buf[P2..P2+2]</code> (<code>P1[0]=1</code> read, <code>0</code> write).</td>
@@ -720,7 +721,7 @@
                 </div>
 
                 <!-- 3-PARAMETER INSTRUCTIONS -->
-                <h2>3-Parameter Instructions (cmd = 0011 – 1111)</h2>
+                <h2>3-Parameter Instructions (Bank 0, cmd = 0011 – 1111)</h2>
                 <div class="table-wrap">
                     <table class="isa-table">
                         <thead>
@@ -785,32 +786,31 @@
                                 <td class="cycles">3</td><td class="badge-yes">Yes</td><td class="badge-no">No</td>
                             </tr>
                             <tr>
-                                <td class="mono">0111</td><td class="mnemonic">RSH_12T</td>
-                                <td colspan="3" class="bit-cell">1t Sel</td>
-                                <td class="bit-cell bit-flag">Msk</td>
-                                <td colspan="3" class="bit-cell">4t Amt</td>
-                                <td class="bit-cell bit-flag">Msk</td>
-                                <td colspan="4" class="bit-cell">12t Dest</td>
-                                <td>Barrel right-shift 12t register (<code>P2</code> if <code>1t_sel == 2'b00</code>, else <code>P1</code>) by signed 4t shift amount <code>P1[3:1]</code>, filling vacated trits with <code>2'b10</code>.</td>
-                                <td class="cycles">2</td><td class="badge-no">No</td><td class="badge-no">No</td>
-                            </tr>
-                            <tr>
                                 <td class="mono">0111</td><td class="mnemonic">JMP_3W</td>
                                 <td colspan="3" class="bit-cell">1t Cond</td>
-                                <td class="bit-cell bit-unused">-</td>
-                                <td colspan="4" class="bit-cell">12t Addr (+1/-1)</td>
+                                <td class="bit-cell bit-flag">Msk</td>
                                 <td colspan="4" class="bit-cell">12t Addr (0)</td>
-                                <td><em>Bridge:</em> 3-way conditional PC jump on 1t flag <code>P0[3:1]</code> (<code>2'b01</code> continues; otherwise loads 12t reg <code>P2</code> for <code>2'b10</code> or <code>P1</code> otherwise).</td>
+                                <td colspan="4" class="bit-cell">12t Addr (-1)</td>
+                                <td><em>Bridge (Bank 0):</em> 3-way conditional PC jump on 1t flag <code>P0[3:1]</code> (optionally masked by <code>P0[0]</code>): <code>+1 (2'b01)</code> continues, <code>0 (2'b10)</code> loads <code>P1</code>, <code>-1 (2'b00)</code> loads <code>P2</code>.</td>
                                 <td class="cycles">2+ (bus)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0111</td><td class="mnemonic">RSH_12T</td>
+                                <td colspan="4" class="bit-cell">12t Src Addr</td>
+                                <td colspan="3" class="bit-cell">4t Amt</td>
+                                <td class="bit-cell bit-flag">Msk</td>
+                                <td colspan="4" class="bit-cell">12t Dest Addr</td>
+                                <td><em>Alt / mode_switch:</em> Barrel right-shift 12t register <code>P0</code> by signed 4t shift amount <code>P1[3:1]</code> (clamped 0..12, filling with <code>2'b10</code>), writing to <code>P2</code> (masked if <code>P1[0]=1</code>).</td>
+                                <td class="cycles">2</td><td class="badge-no">No</td><td class="badge-no">No</td>
                             </tr>
                             <tr>
                                 <td class="mono">1000–1010</td><td class="mnemonic">TW1–3</td>
                                 <td colspan="3" class="bit-cell">1t Reg A</td>
-                                <td class="bit-cell bit-flag">Op0</td>
+                                <td class="bit-cell bit-flag">Op2</td>
                                 <td colspan="3" class="bit-cell">1t Reg B</td>
                                 <td class="bit-cell bit-flag">Op1</td>
                                 <td colspan="3" class="bit-cell">1t Dest</td>
-                                <td class="bit-cell bit-flag">Op2/M</td>
+                                <td class="bit-cell bit-flag">Op0/M</td>
                                 <td>1t tritwise ALU ops (<code>alu_cmd=3,4,5</code>) with <code>tritwise_command={P0[0],P1[0],P2[0]}</code> and optional output mask (<code>P2[0]</code>).</td>
                                 <td class="cycles">3</td><td class="badge-yes">Yes</td><td class="badge-no">No</td>
                             </tr>
@@ -844,7 +844,7 @@
                             </tr>
                             <tr>
                                 <td class="mono">1110</td><td class="mnemonic">OPI_REG6</td>
-                                <td colspan="3" class="bit-cell">Reg Sel</td>
+                                <td colspan="3" class="bit-cell">4t Offset Reg</td>
                                 <td class="bit-cell bit-flag">RW</td>
                                 <td colspan="4" class="bit-cell">12t Reg A</td>
                                 <td colspan="4" class="bit-cell">12t Reg B</td>
@@ -852,19 +852,94 @@
                                 <td class="cycles">4+ (bus)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
                             </tr>
                             <tr>
-                                <td class="mono">1111</td><td class="mnemonic">STG_PIF6</td>
+                                <td class="mono">1111</td><td class="mnemonic">STG_ST12</td>
                                 <td colspan="4" class="bit-cell">Staging Base</td>
                                 <td colspan="4" class="bit-cell">12t Src A</td>
                                 <td colspan="4" class="bit-cell">12t Src B</td>
-                                <td><em>Bridge:</em> Burst 12t registers <code>P1</code> and <code>P2</code> into <code>staging_buf[P0..P0+2]</code> (or 6-byte TX in Pure Interface mode).</td>
-                                <td class="cycles">4+ (bus)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
+                                <td><em>Bridge:</em> Burst 12t registers <code>P1</code> and <code>P2</code> into 3 staging buffer entries <code>staging_buf[P0..P0+2]</code>.</td>
+                                <td class="cycles">4+</td><td class="badge-no">No</td><td class="badge-no">No</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <!-- ALT-BANK BRIDGE INSTRUCTIONS -->
-                <h2>Alt-Bank Bridge Instructions (after 0-Param P0 = 1111, alt_bank = 1)</h2>
+                <!-- ALT-BANK 0/1/2-PARAM BRIDGE INSTRUCTIONS -->
+                <h2>Alt-Bank Control &amp; SRAM Sub-Ops (alt_bank = 1, cmd = 0000 – 0010)</h2>
+                <div class="table-wrap">
+                    <table class="isa-table">
+                        <thead>
+                            <tr>
+                                <th rowspan="2">Cmd : P0</th>
+                                <th rowspan="2">Shorthand</th>
+                                <th colspan="4">Param 1 (P1[3:0])</th>
+                                <th colspan="4">Param 2 (P2[3:0])</th>
+                                <th rowspan="2">Description</th>
+                                <th rowspan="2">Cycles</th>
+                                <th rowspan="2">ALU</th>
+                                <th rowspan="2">Bus</th>
+                            </tr>
+                            <tr class="bit-row">
+                                <th>3</th><th>2</th><th>1</th><th>0</th>
+                                <th>3</th><th>2</th><th>1</th><th>0</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="mono">0000 : 0100</td><td class="mnemonic">SRAM_RET</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td><em>Bridge (Alt):</em> Finish executing from SRAM — restore <code>intake_src &lt;= saved_intake_src</code>.</td>
+                                <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0000 : 1010</td><td class="mnemonic">SRAM_M2</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td><em>Bridge (Alt):</em> Set <code>sram_mode &lt;= 0</code> (2 banks 12t data [0..63] / 2 banks 16b code [0..127]).</td>
+                                <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0000 : 1110</td><td class="mnemonic">SRAM_M3</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td><em>Bridge (Alt):</em> Set <code>sram_mode &lt;= 1</code> (3 banks 12t data [0..127] / 1 bank 16b code [0..63]).</td>
+                                <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0000 : 1111</td><td class="mnemonic">ALT_EXIT</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td><em>Bridge (Alt):</em> Exit Alt-Bank mode (<code>alt_bank &lt;= 0</code>, <code>alt_sticky &lt;= 0</code>).</td>
+                                <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0001 : 1001</td><td class="mnemonic">SUBPC_WR</td>
+                                <td colspan="4" class="bit-cell">12t Src Addr</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td><em>Bridge (Alt):</em> Write 7-bit SRAM subroutine PC (<code>sub_pc &lt;= bin_addr_20b[6:0]</code>) from 12t register <code>P1</code>.</td>
+                                <td class="cycles">2</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0001 : 1010</td><td class="mnemonic">SUBPC_RD</td>
+                                <td colspan="4" class="bit-cell">12t Dest Addr</td>
+                                <td colspan="4" class="bit-cell bit-unused">-</td>
+                                <td><em>Bridge (Alt):</em> Read 7-bit SRAM subroutine PC into 12t register <code>P1</code> (<code>{17'd0, sub_pc}</code>).</td>
+                                <td class="cycles">2</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">0010 : 1001</td><td class="mnemonic">SRAM_EXEC</td>
+                                <td class="bit-cell bit-unused">-</td>
+                                <td colspan="3" class="bit-cell">Addr[6:4]</td>
+                                <td colspan="4" class="bit-cell">Addr[3:0]</td>
+                                <td><em>Bridge (Alt):</em> Save current intake source, switch to <code>DEV_SRAM</code>, and begin executing at <code>sub_pc = {P1[2:0], P2}</code>.</td>
+                                <td class="cycles">1</td><td class="badge-no">No</td><td class="badge-no">No</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- ALT-BANK 3-PARAM BRIDGE INSTRUCTIONS -->
+                <h2>Alt-Bank 3-Parameter Instructions (alt_bank = 1, cmd = 1000 – 1111)</h2>
                 <div class="table-wrap">
                     <table class="isa-table">
                         <thead>
@@ -887,6 +962,33 @@
                         </thead>
                         <tbody>
                             <tr>
+                                <td class="mono">1000</td><td class="mnemonic">SRAM_CODE</td>
+                                <td class="bit-cell bit-flag">RW</td>
+                                <td colspan="3" class="bit-cell">Addr[6:4]</td>
+                                <td colspan="4" class="bit-cell">Addr[3:0]</td>
+                                <td colspan="4" class="bit-cell">Staging Addr</td>
+                                <td><em>Bridge (Alt):</em> 16-bit code SRAM transfer at <code>{P0[2:0], P1}</code> ↔ <code>staging_buf[P2]</code> (<code>P0[3]=1</code> read, <code>0</code> write).</td>
+                                <td class="cycles">3+ (SRAM)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">1001</td><td class="mnemonic">SRAM_STG</td>
+                                <td class="bit-cell bit-flag">RW</td>
+                                <td colspan="3" class="bit-cell">Addr[6:4]</td>
+                                <td colspan="4" class="bit-cell">Addr[3:0]</td>
+                                <td colspan="4" class="bit-cell">Staging Base</td>
+                                <td><em>Bridge (Alt):</em> 24-bit (12t) data SRAM transfer at <code>{P0[2:0], P1}</code> ↔ <code>staging_buf[P2..P2+1]</code> (<code>P0[3]=1</code> read, <code>0</code> write).</td>
+                                <td class="cycles">4+ (SRAM)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">1010</td><td class="mnemonic">SRAM_REG</td>
+                                <td class="bit-cell bit-flag">RW</td>
+                                <td colspan="3" class="bit-cell">Addr[6:4]</td>
+                                <td colspan="4" class="bit-cell">Addr[3:0]</td>
+                                <td colspan="4" class="bit-cell">12t Reg Addr</td>
+                                <td><em>Bridge (Alt):</em> 24-bit (12t) data SRAM transfer at <code>{P0[2:0], P1}</code> ↔ 12t core register <code>P2</code> (<code>P0[3]=1</code> read, <code>0</code> write).</td>
+                                <td class="cycles">4+ (SRAM)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
+                            </tr>
+                            <tr>
                                 <td class="mono">1100</td><td class="mnemonic">SKIP_IF</td>
                                 <td colspan="3" class="bit-cell">1t Flag Addr</td>
                                 <td class="bit-cell bit-flag">Skp2</td>
@@ -904,7 +1006,7 @@
                                 <td class="bit-cell bit-unused">-</td>
                                 <td class="bit-cell bit-flag">2B</td>
                                 <td class="bit-cell bit-flag">RW</td>
-                                <td><em>Bridge (Alt):</em> Direct-PC-addressed (<code>bin_addr_20b</code>) OSPI transfer using 12t reg <code>P0</code> to/from <code>staging_buf[P1]</code> (<code>P2[0]=1</code> read, <code>0</code> write; <code>P2[1]=1</code> 2B, <code>0</code> 6B).</td>
+                                <td><em>Bridge (Alt):</em> Direct-addressed (<code>bin_addr_20b</code>) OSPI transfer using 12t reg <code>P0</code> ↔ <code>staging_buf[P1]</code> (<code>P2[0]=1</code> read, <code>0</code> write; <code>P2[1]=1</code> 2B, <code>0</code> 6B).</td>
                                 <td class="cycles">4+ (bus)</td><td class="badge-no">No</td><td class="badge-yes">Yes</td>
                             </tr>
                             <tr>
